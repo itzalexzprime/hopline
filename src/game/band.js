@@ -10,14 +10,14 @@ export function createBand(context, song, { master, reverb, noise }) {
     node.gain.value = value;
     return node;
   };
-  const dry = gain(1);
+  const dry = gain(song.volume ?? 1);
   const duck = gain(1);
   const echo = gain(0.7);
-  const room = gain(0.9);
+  const room = gain(song.space);
   const feedback = gain(0.34);
   const wet = gain(0.35);
   const delay = context.createDelay(1.5);
-  delay.delayTime.value = stepSeconds(song) * 3;
+  delay.delayTime.value = Math.min(1.4, stepSeconds(song) * song.echo);
 
   echo.connect(delay).connect(feedback).connect(delay);
   delay.connect(wet).connect(dry);

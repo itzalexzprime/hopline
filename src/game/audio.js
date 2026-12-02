@@ -1,6 +1,7 @@
 import { TRACKS, notesAt, stepSeconds } from './score.js';
 import { INSTRUMENTS, createReverb, hertz, noiseBuffer, tone } from './synth.js';
 import { createBand } from './band.js';
+import { LANTERN_INSTRUMENTS } from './lanterns-synth.js';
 
 export { TRACKS };
 
@@ -53,6 +54,7 @@ export function createAudio({ muted = false } = {}) {
     const length = stepSeconds(song);
     const playing = createBand(context, song, { master, reverb, noise });
     band = playing;
+    const instruments = song.classic ? LANTERN_INSTRUMENTS : INSTRUMENTS;
     let step = Math.ceil(fromSeconds / length);
     let next = context.currentTime + 0.05 + (step * length - fromSeconds);
     const schedule = () => {
@@ -64,7 +66,8 @@ export function createAudio({ muted = false } = {}) {
       while (next < context.currentTime + AHEAD) {
         const at = next;
         notesAt(song, step).forEach((n) => {
-          INSTRUMENTS[n.voice](context, playing, { ...n, at, length: n.steps * length });
+          const late = (n.delay ?? 0) * length;
+          instruments[n.voice](context, playing, { ...n, at: at + late, length: n.steps * length });
         });
         next += length;
         step += 1;

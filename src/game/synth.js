@@ -1,138 +1,110 @@
 // The instruments. Each one schedules a single note with Web Audio.
-export const hertz = (note) => 110 * 2 ** (note / 12);
+import { DRUMS } from './drums.js';
+import { hertz, tone } from './voices.js';
 
-/** Fades a gain up, then down to silence. */
-function envelope(context, { at, length, volume, attack = 0.005 }) {
-  const gain = context.createGain();
-  gain.gain.setValueAtTime(0.0001, at);
-  gain.gain.exponentialRampToValueAtTime(volume, at + attack);
-  gain.gain.exponentialRampToValueAtTime(0.0001, at + Math.max(length, attack + 0.01));
-  return gain;
+export { createReverb, hertz, noiseBuffer, tone } from './voices.js';
+
+/** A tone made of a few sine partials: [multiple, level, share of the length]. */
+function partials(context, outputs, { at, note, length }, volume, list) {
+  list.forEach(([multiple, level, share]) => tone(context, outputs, {
+    freq: hertz(note) * multiple, at, length: length * share, type: 'sine', volume: volume * level, attack: 0.006,
+  }));
 }
 
-export function tone(context, outputs, {
-  freq, at, length, type, volume, attack, slide, detune = 0, cutoff, cutoffEnd,
-}) {
-  const osc = context.createOscillator();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, at);
-  osc.detune.value = detune;
-  if (slide) osc.frequency.exponentialRampToValueAtTime(slide, at + length);
-  const gain = envelope(context, { at, length, volume, attack });
-  let source = osc;
-  if (cutoff) {
-    const filter = context.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(cutoff, at);
-    if (cutoffEnd) filter.frequency.exponentialRampToValueAtTime(cutoffEnd, at + length);
-    source = osc.connect(filter);
-  }
-  source.connect(gain);
-  [outputs].flat().forEach((out) => gain.connect(out));
-  osc.start(at);
-  osc.stop(at + length + 0.05);
-}
-
-export function noiseBuffer(context) {
-  const buffer = context.createBuffer(1, context.sampleRate / 2, context.sampleRate);
-  buffer.getChannelData(0).set(Float32Array.from({ length: buffer.length }, () => Math.random() * 2 - 1));
-  return buffer;
-}
-
-/** A made-up room: noise that dies away, used to give everything space. */
-export function createReverb(context, seconds = 2.8) {
-  const length = Math.floor(context.sampleRate * seconds);
-  const impulse = context.createBuffer(2, length, context.sampleRate);
-  [0, 1].forEach((channel) => impulse.getChannelData(channel).set(
-    Float32Array.from({ length }, (_, i) => (Math.random() * 2 - 1) * (1 - i / length) ** 3),
-  ));
-  const reverb = context.createConvolver();
-  reverb.buffer = impulse;
-  return reverb;
-}
-
-function hiss(context, out, buffer, { at, length, volume, type, freq }) {
-  const source = context.createBufferSource();
-  source.buffer = buffer;
-  const filter = context.createBiquadFilter();
-  filter.type = type;
-  filter.frequency.value = freq;
-  source.connect(filter).connect(envelope(context, { at, length, volume })).connect(out);
-  source.start(at);
-  source.stop(at + length + 0.05);
-}
-
-/** A felt piano: a soft fundamental with two quieter, shorter overtones. */
-function piano(context, outputs, { at, note, length }, volume) {
-  const freq = hertz(note);
-  const ring = length + 1.2;
-  [[1, 1, 1], [2, 0.28, 0.55], [3, 0.09, 0.3]].forEach(([multiple, level, share]) => tone(
-    context,
-    outputs,
-    {
-      freq: freq * multiple, at, length: ring * share, type: 'sine', volume: volume * level, attack: 0.012,
-    },
-  ));
-  tone(context, outputs, {
-    freq, at, length: ring * 0.5, type: 'triangle', volume: volume * 0.25, detune: 6, cutoff: 1800,
-  });
+/** Two slightly detuned oscillators, for a wider sound. */
+function pair(context, outputs, { at, note }, settings, spread = 9) {
+  [-spread, spread].forEach((detune) => tone(context, outputs, {
+    ...settings, freq: hertz(note), at, detune,
+  }));
 }
 
 const LEADS = {
-  piano: (context, outputs, note) => piano(context, outputs, note, 0.17),
-  bell(context, outputs, { at, note, length }) {
-    const freq = hertz(note);
-    tone(context, outputs, { freq, at, length: length + 1.4, type: 'sine', volume: 0.12 });
-    tone(context, outputs, { freq: freq * 2.76, at, length: 0.35, type: 'sine', volume: 0.03 });
-    tone(context, outputs, { freq: freq * 2, at, length: length + 0.6, type: 'sine', volume: 0.025, detune: 7 });
-  },
-  pluck(context, outputs, { at, note, length }) {
-    [-8, 8].forEach((detune) => tone(context, outputs, {
-      freq: hertz(note), at, length: length + 0.25, type: 'sawtooth', volume: 0.06, detune,
-      cutoff: 3600, cutoffEnd: 500,
-    }));
+  // Felt piano.
+  piano: (c, out, n) => partials(c, out, { ...n, length: n.length + 1.2 }, 0.17,
+    [[1, 1, 1], [2, 0.28, 0.55], [3, 0.09, 0.3]]),
+  pluck: (c, out, n) => pair(c, out, n, {
+    type: 'sawtooth', volume: 0.07, length: n.length + 0.15, cutoff: 3800, cutoffEnd: 400,
+  }),
+  // Struck glass: partials that are not whole multiples.
+  glass: (c, out, n) => partials(c, out, { ...n, length: n.length + 1.6 }, 0.11,
+    [[1, 1, 1], [2.76, 0.35, 0.4], [5.4, 0.12, 0.15]]),
+  musicbox: (c, out, n) => partials(c, out, { ...n, note: n.note + 12, length: n.length + 0.7 }, 0.1,
+    [[1, 1, 1], [3, 0.22, 0.25], [6.2, 0.1, 0.1]]),
+  chip: (c, out, { at, note, length }) => tone(c, out, {
+    freq: hertz(note), at, length: length * 0.8, type: 'square', volume: 0.065,
+  }),
+  // A lone ping that bends down as it fades.
+  sonar: (c, out, { at, note, length }) => tone(c, out, {
+    freq: hertz(note), slide: hertz(note) * 0.97, at, length: length + 1.1, type: 'sine', volume: 0.16, attack: 0.02,
+  }),
+  flute: (c, out, { at, note, length }) => {
+    tone(c, out, {
+      freq: hertz(note), at, length: length * 1.15, type: 'triangle', volume: 0.15, attack: 0.07, cutoff: 2600,
+    });
+    tone(c, out, {
+      freq: hertz(note) * 2, at, length, type: 'sine', volume: 0.02, attack: 0.1, detune: 8,
+    });
   },
 };
 
+const ARPS = {
+  piano: (c, out, n) => partials(c, out, { ...n, length: 1 }, 0.07, [[1, 1, 1], [2, 0.2, 0.5]]),
+  glass: (c, out, n) => partials(c, out, { ...n, length: 1.8 }, 0.045, [[1, 1, 1], [2.76, 0.3, 0.3]]),
+  musicbox: (c, out, n) => partials(c, out, { ...n, length: 0.6 }, 0.05, [[1, 1, 1], [3, 0.2, 0.3]]),
+  chip: (c, out, { at, note }) => tone(c, out, {
+    freq: hertz(note), at, length: 0.06, type: 'square', volume: 0.028,
+  }),
+  marimba: (c, out, n) => partials(c, out, { ...n, length: 0.35 }, 0.09, [[1, 1, 1], [4, 0.25, 0.25]]),
+};
+
+const COMPS = {
+  piano: (c, out, n) => partials(c, out, { ...n, length: 1.8 }, 0.055, [[1, 1, 1], [2, 0.2, 0.5]]),
+  organ: (c, out, n) => partials(c, out, { ...n, length: n.length * 0.7 }, 0.04,
+    [[1, 1, 1], [2, 0.5, 1], [3, 0.25, 1]]),
+  marimba: ARPS.marimba,
+  dub: (c, out, { at, note }) => tone(c, out, {
+    freq: hertz(note), at, length: 0.16, type: 'sawtooth', volume: 0.05, cutoff: 1500, cutoffEnd: 300,
+  }),
+  // Chord notes a hair apart, like fingers across strings.
+  strum: (c, out, { at, note, length }) => tone(c, out, {
+    freq: hertz(note), at: at + (((note % 12) + 12) % 12) * 0.004, length: length + 0.1, type: 'triangle', volume: 0.07, cutoff: 2800,
+  }),
+};
+
+const BASSES = {
+  sub: (c, out, { at, note, length }) => tone(c, out, {
+    freq: hertz(note), at, length: length * 2, type: 'sine', volume: 0.24, attack: 0.03,
+  }),
+  deep: (c, out, { at, note, length }) => tone(c, out, {
+    freq: hertz(note - 12), at, length: length * 2.5, type: 'sine', volume: 0.42, attack: 0.02,
+  }),
+  upright: (c, out, { at, note }) => tone(c, out, {
+    freq: hertz(note), at, length: 0.35, type: 'triangle', volume: 0.3, cutoff: 900, cutoffEnd: 200,
+  }),
+  square: (c, out, { at, note, length }) => tone(c, out, {
+    freq: hertz(note), at, length: length * 0.6, type: 'square', volume: 0.07, cutoff: 1400,
+  }),
+};
+
+const PADS = {
+  warm: (c, out, n) => pair(c, out, n, {
+    type: 'triangle', volume: 0.028, length: n.length * 1.15, attack: n.length * 0.35, cutoff: 1500,
+  }, 11),
+  strings: (c, out, n) => pair(c, out, n, {
+    type: 'sawtooth', volume: 0.018, length: n.length * 1.1, attack: n.length * 0.2, cutoff: 2200,
+  }, 14),
+};
+
+const pick = (table, note, context, outputs) => table[note.color](context, outputs, note);
+
 /** `band` has the dry output, echo and room sends, a ducking bus and a noise buffer. */
 export const INSTRUMENTS = Object.freeze({
-  kick(context, { dry, duck }, { at }) {
-    tone(context, dry, { freq: 120, slide: 44, at, length: 0.28, type: 'sine', volume: 0.55 });
-    // The pads dip on each kick, for a gentle electronic pulse.
-    duck.gain.setValueAtTime(0.45, at);
-    duck.gain.linearRampToValueAtTime(1, at + 0.22);
-  },
-  snare(context, { dry, room, noise }, { at }) {
-    hiss(context, dry, noise, { at, length: 0.09, volume: 0.11, type: 'bandpass', freq: 2400 });
-    hiss(context, room, noise, { at, length: 0.07, volume: 0.09, type: 'bandpass', freq: 1700 });
-  },
-  hat(context, { dry, noise }, { at }) {
-    hiss(context, dry, noise, { at, length: 0.035, volume: 0.045, type: 'highpass', freq: 9000 });
-  },
-  bass(context, { dry }, { at, note, length }) {
-    const freq = hertz(note - 12);
-    tone(context, dry, { freq: freq * 2, at, length, type: 'sine', volume: 0.2, attack: 0.02 });
-    tone(context, dry, { freq, at, length, type: 'sine', volume: 0.16, attack: 0.02 });
-    tone(context, dry, {
-      freq: freq * 2, at, length, type: 'sawtooth', volume: 0.04, cutoff: 700, cutoffEnd: 160,
-    });
-  },
-  pad(context, { duck, room }, { at, note, length }) {
-    [-11, 11].forEach((detune) => tone(context, [duck, room], {
-      freq: hertz(note), at, length: length * 1.15, type: 'triangle', volume: 0.028,
-      attack: length * 0.35, detune, cutoff: 1500,
-    }));
-  },
-  keys(context, { dry, room }, note) {
-    piano(context, [dry, room], note, 0.12);
-  },
-  arp(context, { dry, echo }, { at, note, length }) {
-    tone(context, [dry, echo], {
-      freq: hertz(note), at, length: length * 1.6, type: 'square', volume: 0.018,
-      cutoff: 2600, cutoffEnd: 700,
-    });
-  },
-  lead(context, { dry, echo, room }, note) {
-    (LEADS[note.color] ?? LEADS.piano)(context, [dry, echo, room], note);
-  },
+  ...DRUMS,
+  bass: (context, { dry }, note) => pick(BASSES, note, context, dry),
+  pad: (context, { duck, room }, note) => pick(PADS, note, context, [duck, room]),
+  keys: (context, { dry, echo, room }, note) => pick(
+    COMPS, note, context, note.color === 'dub' ? [dry, echo, room] : [dry, room],
+  ),
+  arp: (context, { dry, echo }, note) => pick(ARPS, note, context, [dry, echo]),
+  lead: (context, { dry, echo, room }, note) => pick(LEADS, note, context, [dry, echo, room]),
 });

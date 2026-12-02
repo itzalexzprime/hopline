@@ -38,5 +38,6 @@ Add `?fps` to the end of the address to see the frame rate and where the time go
 - Levels: `src/levels/`. Run `npm test` after editing; it checks each level can still be finished.
 - Physics numbers: `src/core/config.js`.
 - Colours: `src/game/draw-objects.js` and `styles.css`.
-- Songs: `src/game/score.js`. Instruments: `src/game/synth.js`.
+- Songs: `src/game/songs.js`. Instruments: `src/game/synth.js` and `src/game/drums.js`.
+  Last Ridge's song is kept apart in `lanterns.js` and `lanterns-synth.js`.
 - Name and logo: `logo.svg`, `icon.svg`, `index.html`, `manifest.webmanifest`.
