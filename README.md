@@ -35,7 +35,8 @@ Add `?fps` to the end of the address to see the frame rate and where the time go
 
 ## Changing things
 
-- Levels: `src/levels/`. Run `npm test` after editing; it checks each level can still be finished.
+- Levels: `src/levels/`. After editing one, run `node tools/beatmap.js` to move the music's
+  hits to the new jumps, then `npm test`.
 - Physics numbers: `src/core/config.js`.
 - Colours: `src/game/draw-objects.js` and `styles.css`.
 - Songs: `src/game/songs.js`. Instruments: `src/game/synth.js` and `src/game/drums.js`.

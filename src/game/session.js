@@ -1,5 +1,6 @@
 import { DT } from '../core/config.js';
 import { buildWorld, startState, step } from '../core/physics.js';
+import { BEATS } from '../levels/beats.js';
 import { THEME } from './draw-objects.js';
 import { createInput } from './input.js';
 import { age, blend, createLook, eventsBetween, follow } from './motion.js';
@@ -16,7 +17,9 @@ const MAX_FRAME = 0.1; // never leap ahead after a stall or a hidden tab
  * Runs one level on a canvas until destroyed.
  * `on.change` reports progress for the screen to show.
  */
-export function createSession({ canvas, level, practice, startX = 0, audio, on }) {
+export function createSession({
+  canvas, level, practice, startX = 0, audio, on,
+}) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const showRate = new URLSearchParams(window.location.search).has('fps');
   let meter = createMeter();
@@ -45,7 +48,9 @@ export function createSession({ canvas, level, practice, startX = 0, audio, on }
   const report = () => on.change({ percent: percent(), attempts, paused, won: state.won });
 
   // The song follows the level, so a checkpoint or resume picks up at the same spot.
-  const music = () => audio.play(level.music, state.ticks * DT);
+  // Built-in levels have hits on their jumps; a test run from the middle has no timing to match.
+  const hits = startX ? [] : BEATS[level.id] ?? [];
+  const music = () => audio.play(level.music, state.ticks * DT, hits);
 
   function restart() {
     const checkpoint = checkpoints[checkpoints.length - 1];

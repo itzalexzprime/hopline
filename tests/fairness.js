@@ -5,7 +5,7 @@ import { near } from '../src/core/world.js';
 const AHEAD = 14; // blocks that must stay survivable after a jump
 
 /** Can the cube get from here to column `goal`, tapping with 1/20s freedom? */
-function survivable(world, from, goal, seen = new Set()) {
+export function survivable(world, from, goal, seen = new Set()) {
   const stack = [from];
   while (stack.length) {
     const start = stack.pop();
@@ -24,7 +24,7 @@ function survivable(world, from, goal, seen = new Set()) {
 }
 
 /** Runs without pressing until death, a win, a mode change or `limit` steps. */
-function coast(world, from, limit = 720) {
+export function coast(world, from, limit = 720) {
   const states = [from];
   let s = from;
   for (let i = 0; i < limit && !s.dead && !s.won && s.mode === 'cube'; i += 1) {
@@ -34,7 +34,7 @@ function coast(world, from, limit = 720) {
   return states;
 }
 
-const tap = (world, from) => {
+export const tap = (world, from) => {
   let s = from;
   for (let i = 0; i < 6 && !s.dead; i += 1) s = step(world, s, true);
   return s;

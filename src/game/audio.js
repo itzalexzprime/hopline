@@ -1,6 +1,7 @@
 import { TRACKS, notesAt, stepSeconds } from './score.js';
 import { INSTRUMENTS, createReverb, hertz, noiseBuffer, tone } from './synth.js';
 import { createBand } from './band.js';
+import { hitNotes } from './hits.js';
 import { LANTERN_INSTRUMENTS } from './lanterns-synth.js';
 
 export { TRACKS };
@@ -46,8 +47,11 @@ export function createAudio({ muted = false } = {}) {
     band = null;
   }
 
-  /** Plays a song, optionally from part way in, so it stays in time with the level. */
-  function play(index, fromSeconds = 0) {
+  /**
+   * Plays a song, optionally from part way in, so it stays in time with the level.
+   * `hits` lists the sixteenth notes, counted from the level's start, that get an accent.
+   */
+  function play(index, fromSeconds = 0, hits = []) {
     stop();
     if (isMuted || !ready()) return;
     const song = TRACKS[index] ?? TRACKS[0];
@@ -55,8 +59,11 @@ export function createAudio({ muted = false } = {}) {
     const playing = createBand(context, song, { master, reverb, noise });
     band = playing;
     const instruments = song.classic ? LANTERN_INSTRUMENTS : INSTRUMENTS;
-    let step = Math.ceil(fromSeconds / length);
-    let next = context.currentTime + 0.05 + (step * length - fromSeconds);
+    const lead = 0.03;
+    const from = fromSeconds + lead + (context.outputLatency || context.baseLatency || 0);
+    const accents = new Set(hits);
+    let step = Math.ceil(from / length);
+    let next = context.currentTime + lead + (step * length - from);
     const schedule = () => {
       // Skip anything missed while the browser was busy.
       while (next < context.currentTime) {
@@ -69,6 +76,12 @@ export function createAudio({ muted = false } = {}) {
           const late = (n.delay ?? 0) * length;
           instruments[n.voice](context, playing, { ...n, at: at + late, length: n.steps * length });
         });
+        // Accents are never swung: they mark the exact moment to jump.
+        if (accents.has(step)) {
+          hitNotes(song, step).forEach((n) => {
+            instruments[n.voice](context, playing, { ...n, at, length: n.steps * length });
+          });
+        }
         next += length;
         step += 1;
       }

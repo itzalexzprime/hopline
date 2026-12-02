@@ -63,7 +63,8 @@ bar, attempt counter, best percentage, pause, and practice mode with checkpoints
 **Levels:** eight of ours (easy to expert), each about 30 to 60 seconds.
 
 **Sound:** eight songs of our own, one per level, each in its own style, and the effects are made in the browser with Web Audio. A song follows
-the level, so a checkpoint or resume picks it up at the same spot. There is a mute button.
+the level, so a checkpoint or resume picks it up at the same spot. There is a mute button. In built-in levels the song adds a hit on
+each jump, in its own instruments.
 
 ## Level editor
 
