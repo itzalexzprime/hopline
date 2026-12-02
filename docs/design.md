@@ -32,7 +32,7 @@ a neon "AI" template or a copy of Geometry Dash.
 - Font: Atkinson Hyperlegible, with a system sans-serif fallback.
 - Flat shapes. No glow, gradients or neon.
 - Logo: the word `hopline` in lower case over the line of a hop.
-- Signature: the cube leaves a dotted arc behind each jump.
+- Signature: the player leaves a smooth ribbon behind (the cube only while in the air).
 - Deadly things are always solid ink. This offsets the option's weak point (obstacles
   standing out less).
 - Pad, orb and portal types differ by shape or symbol, not only by colour.
