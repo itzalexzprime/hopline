@@ -1,8 +1,11 @@
 import { DT } from '../core/config.js';
 import { buildWorld, startState, step } from '../core/physics.js';
+import { THEME } from './draw-objects.js';
 import { createInput } from './input.js';
 import { age, blend, createLook, eventsBetween, follow } from './motion.js';
+import { createMeter, measure } from './quality.js';
 import { drawBurst, drawScene, fitCanvas } from './render.js';
+import { recordTrail } from './trail.js';
 
 const RESPAWN_AFTER = 0.7;
 const FADE_IN = 0.25;
@@ -14,7 +17,10 @@ const MAX_FRAME = 0.1; // never leap ahead after a stall or a hidden tab
  * `on.change` reports progress for the screen to show.
  */
 export function createSession({ canvas, level, practice, startX = 0, audio, on }) {
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const showRate = new URLSearchParams(window.location.search).has('fps');
+  let meter = createMeter();
+  let cost = { physics: 0, draw: 0 };
   const world = buildWorld(level);
   const first = startState(world, startX);
 
@@ -67,9 +73,7 @@ export function createSession({ canvas, level, practice, startX = 0, audio, on }
     const events = eventsBetween(previous, state);
     if (events.length) effects = [...effects, ...events];
     landed = landed || events.some((e) => e.type === 'land');
-    if (state.ticks % 14 === 0 && !state.grounded) {
-      trail = [...trail.slice(-40), { x: state.x, y: state.y, born: state.ticks }];
-    }
+    trail = recordTrail(trail, previous, state);
     const lastTick = checkpoints[checkpoints.length - 1]?.ticks ?? 0;
     if (practice && state.grounded && state.ticks - lastTick >= AUTO_CHECKPOINT_TICKS) {
       addCheckpoint();
@@ -89,7 +93,9 @@ export function createSession({ canvas, level, practice, startX = 0, audio, on }
     const elapsed = last === null ? 0 : Math.min((now - last) / 1000, MAX_FRAME);
     last = now;
 
+    const started = performance.now();
     if (!paused) {
+      if (elapsed > 0) meter = measure(meter, elapsed);
       time += elapsed;
       since += elapsed;
       effects = age(effects, elapsed);
@@ -106,18 +112,40 @@ export function createSession({ canvas, level, practice, startX = 0, audio, on }
       }
     }
 
+    const simulated = performance.now();
     const between = state.dead || state.won ? 1 : Math.min(1, owed / DT);
     const shown = blend(previous, state, between);
     look = follow(look, shown, paused ? 0 : elapsed, landed);
     landed = false;
 
-    const size = fitCanvas(canvas);
+    const size = fitCanvas(canvas, meter.scale);
     if (!size.width || !size.height) return;
     drawScene(ctx, size, {
       world, state: shown, look, effects, trail, time, checkpoints,
       fade: attempts > 1 ? Math.max(0, 1 - since / FADE_IN) : 0,
     });
     if (state.dead) drawBurst(ctx, state, deadFor);
+    if (!showRate) return;
+    // Averaged over many frames, because phone browsers round their clocks.
+    cost = {
+      physics: cost.physics * 0.97 + (simulated - started) * 0.03,
+      draw: cost.draw * 0.97 + (performance.now() - simulated) * 0.03,
+    };
+    drawRate(size);
+  }
+
+  /** Shown when the address ends in ?fps, to find what is slow on a real phone. */
+  function drawRate({ width, height, ratio }) {
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    ctx.fillStyle = THEME.ink;
+    ctx.font = '14px sans-serif';
+    const text = [
+      `${Math.round(meter.fps)} fps`,
+      `physics ${cost.physics.toFixed(1)} ms`,
+      `draw ${cost.draw.toFixed(1)} ms`,
+      `${canvas.width}x${canvas.height} q${meter.scale}`,
+    ].join(', ');
+    ctx.fillText(text, Math.max(60, width * 0.08), height - 10);
   }
 
   function setPaused(value) {

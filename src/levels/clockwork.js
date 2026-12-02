@@ -8,7 +8,7 @@ export default Object.freeze({
   objects: Object.freeze([
     ...spikes(14, 3), ...at('saw', 25), ...spikes(35, 2), ...at('saw', 44), ...at('saw', 45),
     ...floor(56, 2), ...spikes(58, 3), ...floor(61, 2), ...spikes(63, 3), ...floor(66, 2),
-    ...at('pad', 78), ...at('saw', 82), ...at('saw', 83), ...spikes(95, 3),
+    ...at('pad', 78), ...spikes(80, 2), ...spikes(95, 3),
     // Slow gears.
     ...gate('slow', 106),
     ...spikes(118, 2), ...spikes(128, 2), ...at('saw', 138), ...spikes(147, 2),

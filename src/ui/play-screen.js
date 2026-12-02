@@ -15,15 +15,21 @@ export function createPlayScreen({ level, practice = false, startX = 0, audio, o
   const overlay = h('div', { class: 'overlay', hidden: true });
   let session = null;
   let shown = '';
+  let drawn = {};
 
   function panel(title, actions) {
     overlay.replaceChildren(h('div', { class: 'panel' }, h('h2', {}, title), actions));
   }
 
   function change({ percent, attempts, paused, won }) {
-    fill.style.width = `${won ? 100 : percent}%`;
-    percentText.textContent = `${won ? 100 : percent}%`;
-    attemptText.textContent = `Attempt ${attempts}`;
+    // Touch the page only when something changed: this runs every frame.
+    const done = won ? 100 : percent;
+    if (done !== drawn.percent) {
+      fill.style.transform = `scaleX(${done / 100})`;
+      percentText.textContent = `${done}%`;
+    }
+    if (attempts !== drawn.attempts) attemptText.textContent = `Attempt ${attempts}`;
+    drawn = { percent: done, attempts };
     const next = won ? 'won' : paused ? 'paused' : '';
     if (next === shown) return;
     shown = next;

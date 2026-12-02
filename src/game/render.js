@@ -1,15 +1,34 @@
 import { WORLD_HEIGHT } from '../core/config.js';
-import { drawEffects, drawTrail } from './draw-effects.js';
+import { drawEffects } from './draw-effects.js';
+import { drawTrail } from './draw-trail.js';
+import { pixelRatio } from './quality.js';
+import { stampObject } from './sprites.js';
 import { drawObject, drawPlayer, THEME } from './draw-objects.js';
 
 const MIN_BLOCKS_WIDE = 18;
 const BLOCKS_HIGH = 13;
 
-/** Matches the canvas backing store to its size on screen, for sharp lines. */
-export function fitCanvas(canvas) {
-  const ratio = Math.min(window.devicePixelRatio || 1, 2);
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
+// Asking an element its size can force the page to be laid out again,
+// so it is asked once and then only when it actually changes.
+const sizes = new WeakMap();
+const watched = new WeakSet();
+
+function sizeOf(canvas) {
+  const known = sizes.get(canvas);
+  if (known?.width) return known;
+  const size = { width: canvas.clientWidth, height: canvas.clientHeight };
+  if (!watched.has(canvas)) {
+    watched.add(canvas);
+    new ResizeObserver(() => sizes.delete(canvas)).observe(canvas);
+  }
+  sizes.set(canvas, size);
+  return size;
+}
+
+/** Matches the canvas backing store to its size on screen. */
+export function fitCanvas(canvas, scale = 1) {
+  const { width, height } = sizeOf(canvas);
+  const ratio = pixelRatio(width, height, window.devicePixelRatio || 1, scale);
   if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
@@ -65,7 +84,7 @@ export function drawScene(ctx, size, {
   world.items.forEach((item) => {
     if (item.cx < view.left - 2 || item.cx > view.right + 2) return;
     if (item.t === 'finish') return;
-    drawObject(ctx, item, item.cx - 0.5, item.cy - 0.5, time);
+    stampObject(ctx, item, time, camera.unit * size.ratio);
   });
   drawObject(ctx, { t: 'finish' }, world.endX - 0.5, 0);
 
@@ -78,7 +97,7 @@ export function drawScene(ctx, size, {
     ctx.restore();
   });
 
-  drawTrail(ctx, trail, state.ticks);
+  drawTrail(ctx, trail, state.ticks, state);
   if (!state.dead) drawPlayer(ctx, state, look);
   drawEffects(ctx, effects, world);
 

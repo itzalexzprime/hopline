@@ -2,6 +2,7 @@ import { buildWorld, startState, step } from '../core/physics.js';
 import { DT } from '../core/config.js';
 import { blend } from '../game/motion.js';
 import { drawScene, fitCanvas } from '../game/render.js';
+import { recordTrail } from '../game/trail.js';
 
 const SPIKES = [12, 22, 23, 33, 46];
 const demoLevel = {
@@ -15,7 +16,7 @@ const demoLevel = {
 const wantsJump = (s) => [12, 22, 33, 46].some((x) => s.x > x - 1.75 && s.x < x - 1.45);
 
 export function createDemo(canvas) {
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: false });
   const world = buildWorld(demoLevel);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let state = startState(world);
@@ -28,9 +29,7 @@ export function createDemo(canvas) {
   function advance() {
     previous = state;
     state = step(world, state, wantsJump(state));
-    if (state.ticks % 14 === 0 && !state.grounded) {
-      trail = [...trail.slice(-40), { x: state.x, y: state.y, born: state.ticks }];
-    }
+    trail = recordTrail(trail, previous, state);
     if (state.dead || state.won) {
       state = startState(world);
       trail = [];
@@ -46,7 +45,8 @@ export function createDemo(canvas) {
     last = now;
     for (; owed >= DT; owed -= DT) advance();
     const size = fitCanvas(canvas);
-    if (size.width && size.height) drawScene(ctx, size, { world, state: blend(previous, state, owed / DT), trail, time: 0 });
+    if (!size.width || !size.height) return;
+    drawScene(ctx, size, { world, state: blend(previous, state, owed / DT), trail, time: 0 });
   }
 
   frame = requestAnimationFrame(tick);

@@ -4,7 +4,7 @@ export default Object.freeze({
   id: 'undertow',
   name: 'Undertow',
   difficulty: 'Medium',
-  music: 1,
+  music: 6,
   objects: Object.freeze([
     ...spikes(14), ...spikes(25, 2), ...floor(36, 3), ...spikes(46, 3),
     // Pulled to the ceiling and back by pads.
@@ -20,7 +20,7 @@ export default Object.freeze({
     ...gate('flip', 308),
     ...hanging(326, 3), ...hanging(338, 2), ...hanging(349, 3),
     ...gate('unflip', 362, 8),
-    ...at('pad', 380), ...spikes(382, 4), ...spikes(396, 2),
+    ...at('pad', 380), ...spikes(382, 2), ...spikes(396, 2),
     ...at('orb', 410, 2), ...spikes(408, 5), ...spikes(424, 3),
     ...at('finish', 442),
   ]),

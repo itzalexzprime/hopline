@@ -4,7 +4,7 @@ export default Object.freeze({
   id: 'kite-string',
   name: 'Kite String',
   difficulty: 'Medium',
-  music: 3,
+  music: 7,
   objects: Object.freeze([
     ...spikes(14, 2), ...floor(26, 3), ...spikes(36, 3),
     ...gate('toShip', 48),

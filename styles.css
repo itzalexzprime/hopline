@@ -181,8 +181,10 @@ h1, h2, h3, p { margin: 0; }
 .progress span {
   display: block;
   height: 100%;
-  width: 0;
+  width: 100%;
   background: var(--ink);
+  transform: scaleX(0);
+  transform-origin: left;
 }
 
 .percent {

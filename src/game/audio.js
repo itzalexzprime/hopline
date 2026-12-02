@@ -1,5 +1,6 @@
 import { TRACKS, notesAt, stepSeconds } from './score.js';
-import { INSTRUMENTS, hertz, noiseBuffer, tone } from './synth.js';
+import { INSTRUMENTS, createReverb, hertz, noiseBuffer, tone } from './synth.js';
+import { createBand } from './band.js';
 
 export { TRACKS };
 
@@ -10,6 +11,7 @@ export function createAudio({ muted = false } = {}) {
   let context = null;
   let master = null;
   let noise = null;
+  let reverb = null;
   let band = null;
   let timer = null;
   let isMuted = muted;
@@ -25,26 +27,13 @@ export function createAudio({ muted = false } = {}) {
       const limiter = context.createDynamicsCompressor();
       master.connect(limiter).connect(context.destination);
       noise = noiseBuffer(context);
+      // Phones get a shorter room, which costs much less to compute.
+      reverb = createReverb(context, window.matchMedia('(pointer: coarse)').matches ? 1.2 : 2.8);
+      reverb.connect(master);
     }
     // Browsers keep sound paused until the player has touched the page.
     if (context.state === 'suspended') context.resume().catch(() => {});
     return true;
-  }
-
-  /** A fresh set of outputs for one playing of a song, with its own echo. */
-  function createBand(song) {
-    const dry = context.createGain();
-    const echo = context.createGain();
-    const delay = context.createDelay(1);
-    const feedback = context.createGain();
-    const wet = context.createGain();
-    delay.delayTime.value = stepSeconds(song) * 3;
-    feedback.gain.value = 0.35;
-    wet.gain.value = 0.4;
-    echo.connect(delay).connect(feedback).connect(delay);
-    delay.connect(wet).connect(dry);
-    dry.connect(master);
-    return { dry, echo, noise, feedback, nodes: [dry, echo, delay, feedback, wet] };
   }
 
   function stop() {
@@ -52,10 +41,7 @@ export function createAudio({ muted = false } = {}) {
     timer = null;
     // Disconnecting silences notes already scheduled. The echo loops back on itself,
     // so every part is unplugged, or old loops would pile up with each new attempt.
-    if (band) {
-      band.feedback.gain.value = 0;
-      band.nodes.forEach((node) => node.disconnect());
-    }
+    band?.unplug();
     band = null;
   }
 
@@ -65,7 +51,7 @@ export function createAudio({ muted = false } = {}) {
     if (!ready()) return;
     const song = TRACKS[index] ?? TRACKS[0];
     const length = stepSeconds(song);
-    const playing = createBand(song);
+    const playing = createBand(context, song, { master, reverb, noise });
     band = playing;
     let step = Math.ceil(fromSeconds / length);
     let next = context.currentTime + 0.05 + (step * length - fromSeconds);
@@ -78,7 +64,7 @@ export function createAudio({ muted = false } = {}) {
       while (next < context.currentTime + AHEAD) {
         const at = next;
         notesAt(song, step).forEach((n) => {
-          INSTRUMENTS[n.voice](context, playing, { at, note: n.note, length: n.steps * length });
+          INSTRUMENTS[n.voice](context, playing, { ...n, at, length: n.steps * length });
         });
         next += length;
         step += 1;

@@ -29,6 +29,10 @@ Then open http://localhost:4173.
 | Editor: undo, redo | Ctrl+Z, Ctrl+Y | Undo, Redo |
 | Editor: scroll, zoom | A, D, arrows, wheel; Ctrl+wheel | Move tool, Zoom buttons |
 
+## Checking speed
+
+Add `?fps` to the end of the address to see the frame rate and where the time goes while playing.
+
 ## Changing things
 
 - Levels: `src/levels/`. Run `npm test` after editing; it checks each level can still be finished.

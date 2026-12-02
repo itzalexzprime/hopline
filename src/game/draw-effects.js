@@ -1,22 +1,6 @@
 import { THEME } from './draw-objects.js';
 import { progressOf } from './motion.js';
 
-const TRAIL_LIFE = 190; // physics ticks
-
-/** The dotted line the cube leaves behind each hop, thinning out with age. */
-export function drawTrail(ctx, trail, now) {
-  ctx.fillStyle = THEME.accent;
-  trail.forEach((dot) => {
-    const left = 1 - Math.max(0, now - dot.born) / TRAIL_LIFE;
-    if (left <= 0) return;
-    ctx.globalAlpha = Math.min(1, left * 1.6);
-    ctx.beginPath();
-    ctx.arc(dot.x, dot.y, 0.04 + 0.07 * left, 0, Math.PI * 2);
-    ctx.fill();
-  });
-  ctx.globalAlpha = 1;
-}
-
 function ring(ctx, x, y, radius, width, colour) {
   ctx.strokeStyle = colour;
   ctx.lineWidth = width;

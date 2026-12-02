@@ -1,5 +1,5 @@
 import {
-  BALL, CUBE, DT, FLIP_LAUNCH, HALF, INNER_HALF, ORB_LAUNCH, PAD_LAUNCH,
+  BALL, CUBE, DT, FLIP_LAUNCH, HALF, HAZARD_HALF, INNER_HALF, ORB_LAUNCH, PAD_LAUNCH,
   SHIP, SPEEDS, STEP_UP, WAVE_HALF, WORLD_HEIGHT,
 } from './config.js';
 import { boxAt, overlaps, touchesCircle } from './collide.js';
@@ -69,7 +69,7 @@ function resolveSolids(s, prevY, solids) {
 }
 
 function hitsHazard(s, hazards) {
-  const body = boxAt(s.x, s.y, halfFor(s.mode));
+  const body = boxAt(s.x, s.y, s.mode === 'wave' ? WAVE_HALF : HAZARD_HALF);
   return hazards.some((h) => (h.box
     ? overlaps(body, h.box)
     : touchesCircle(body, h.cx, h.cy, h.def.radius)));

@@ -1,7 +1,7 @@
 // The instruments. Each one schedules a single note with Web Audio.
 export const hertz = (note) => 110 * 2 ** (note / 12);
 
-/** Fades a gain up quickly, then down to silence. */
+/** Fades a gain up, then down to silence. */
 function envelope(context, { at, length, volume, attack = 0.005 }) {
   const gain = context.createGain();
   gain.gain.setValueAtTime(0.0001, at);
@@ -10,7 +10,7 @@ function envelope(context, { at, length, volume, attack = 0.005 }) {
   return gain;
 }
 
-export function tone(context, out, {
+export function tone(context, outputs, {
   freq, at, length, type, volume, attack, slide, detune = 0, cutoff, cutoffEnd,
 }) {
   const osc = context.createOscillator();
@@ -27,7 +27,8 @@ export function tone(context, out, {
     if (cutoffEnd) filter.frequency.exponentialRampToValueAtTime(cutoffEnd, at + length);
     source = osc.connect(filter);
   }
-  source.connect(gain).connect(out);
+  source.connect(gain);
+  [outputs].flat().forEach((out) => gain.connect(out));
   osc.start(at);
   osc.stop(at + length + 0.05);
 }
@@ -36,6 +37,18 @@ export function noiseBuffer(context) {
   const buffer = context.createBuffer(1, context.sampleRate / 2, context.sampleRate);
   buffer.getChannelData(0).set(Float32Array.from({ length: buffer.length }, () => Math.random() * 2 - 1));
   return buffer;
+}
+
+/** A made-up room: noise that dies away, used to give everything space. */
+export function createReverb(context, seconds = 2.8) {
+  const length = Math.floor(context.sampleRate * seconds);
+  const impulse = context.createBuffer(2, length, context.sampleRate);
+  [0, 1].forEach((channel) => impulse.getChannelData(channel).set(
+    Float32Array.from({ length }, (_, i) => (Math.random() * 2 - 1) * (1 - i / length) ** 3),
+  ));
+  const reverb = context.createConvolver();
+  reverb.buffer = impulse;
+  return reverb;
 }
 
 function hiss(context, out, buffer, { at, length, volume, type, freq }) {
@@ -49,40 +62,77 @@ function hiss(context, out, buffer, { at, length, volume, type, freq }) {
   source.stop(at + length + 0.05);
 }
 
-/** `band` has the dry output, the echo send and a noise buffer. */
-export const INSTRUMENTS = Object.freeze({
-  kick(context, { dry }, { at }) {
-    tone(context, dry, { freq: 150, slide: 42, at, length: 0.22, type: 'sine', volume: 0.8 });
-  },
-  snare(context, { dry, noise }, { at }) {
-    hiss(context, dry, noise, { at, length: 0.16, volume: 0.28, type: 'bandpass', freq: 1900 });
-    tone(context, dry, { freq: 210, slide: 120, at, length: 0.1, type: 'triangle', volume: 0.2 });
-  },
-  hat(context, { dry, noise }, { at }) {
-    hiss(context, dry, noise, { at, length: 0.05, volume: 0.1, type: 'highpass', freq: 8000 });
-  },
-  bass(context, { dry }, { at, note, length }) {
+/** A felt piano: a soft fundamental with two quieter, shorter overtones. */
+function piano(context, outputs, { at, note, length }, volume) {
+  const freq = hertz(note);
+  const ring = length + 1.2;
+  [[1, 1, 1], [2, 0.28, 0.55], [3, 0.09, 0.3]].forEach(([multiple, level, share]) => tone(
+    context,
+    outputs,
+    {
+      freq: freq * multiple, at, length: ring * share, type: 'sine', volume: volume * level, attack: 0.012,
+    },
+  ));
+  tone(context, outputs, {
+    freq, at, length: ring * 0.5, type: 'triangle', volume: volume * 0.25, detune: 6, cutoff: 1800,
+  });
+}
+
+const LEADS = {
+  piano: (context, outputs, note) => piano(context, outputs, note, 0.17),
+  bell(context, outputs, { at, note, length }) {
     const freq = hertz(note);
-    tone(context, dry, { freq, at, length, type: 'sawtooth', volume: 0.22, cutoff: 1200, cutoffEnd: 180 });
-    tone(context, dry, { freq: freq / 2, at, length, type: 'sine', volume: 0.25 });
+    tone(context, outputs, { freq, at, length: length + 1.4, type: 'sine', volume: 0.12 });
+    tone(context, outputs, { freq: freq * 2.76, at, length: 0.35, type: 'sine', volume: 0.03 });
+    tone(context, outputs, { freq: freq * 2, at, length: length + 0.6, type: 'sine', volume: 0.025, detune: 7 });
   },
-  pad(context, { dry }, { at, note, length }) {
-    [-9, 9].forEach((detune) => tone(context, dry, {
-      freq: hertz(note), at, length, type: 'sawtooth', volume: 0.028, attack: 0.25, detune, cutoff: 1400,
+  pluck(context, outputs, { at, note, length }) {
+    [-8, 8].forEach((detune) => tone(context, outputs, {
+      freq: hertz(note), at, length: length + 0.25, type: 'sawtooth', volume: 0.06, detune,
+      cutoff: 3600, cutoffEnd: 500,
     }));
   },
-  arp(context, { dry, echo }, { at, note, length }) {
-    const settings = { freq: hertz(note), at, length: length * 1.4, type: 'triangle', volume: 0.07 };
-    tone(context, dry, settings);
-    tone(context, echo, settings);
+};
+
+/** `band` has the dry output, echo and room sends, a ducking bus and a noise buffer. */
+export const INSTRUMENTS = Object.freeze({
+  kick(context, { dry, duck }, { at }) {
+    tone(context, dry, { freq: 120, slide: 44, at, length: 0.28, type: 'sine', volume: 0.55 });
+    // The pads dip on each kick, for a gentle electronic pulse.
+    duck.gain.setValueAtTime(0.45, at);
+    duck.gain.linearRampToValueAtTime(1, at + 0.22);
   },
-  lead(context, { dry, echo }, { at, note, length }) {
-    [-7, 7].forEach((detune) => {
-      const settings = {
-        freq: hertz(note), at, length, type: 'square', volume: 0.045, attack: 0.012, detune, cutoff: 3200,
-      };
-      tone(context, dry, settings);
-      tone(context, echo, settings);
+  snare(context, { dry, room, noise }, { at }) {
+    hiss(context, dry, noise, { at, length: 0.09, volume: 0.11, type: 'bandpass', freq: 2400 });
+    hiss(context, room, noise, { at, length: 0.07, volume: 0.09, type: 'bandpass', freq: 1700 });
+  },
+  hat(context, { dry, noise }, { at }) {
+    hiss(context, dry, noise, { at, length: 0.035, volume: 0.045, type: 'highpass', freq: 9000 });
+  },
+  bass(context, { dry }, { at, note, length }) {
+    const freq = hertz(note - 12);
+    tone(context, dry, { freq: freq * 2, at, length, type: 'sine', volume: 0.2, attack: 0.02 });
+    tone(context, dry, { freq, at, length, type: 'sine', volume: 0.16, attack: 0.02 });
+    tone(context, dry, {
+      freq: freq * 2, at, length, type: 'sawtooth', volume: 0.04, cutoff: 700, cutoffEnd: 160,
     });
+  },
+  pad(context, { duck, room }, { at, note, length }) {
+    [-11, 11].forEach((detune) => tone(context, [duck, room], {
+      freq: hertz(note), at, length: length * 1.15, type: 'triangle', volume: 0.028,
+      attack: length * 0.35, detune, cutoff: 1500,
+    }));
+  },
+  keys(context, { dry, room }, note) {
+    piano(context, [dry, room], note, 0.12);
+  },
+  arp(context, { dry, echo }, { at, note, length }) {
+    tone(context, [dry, echo], {
+      freq: hertz(note), at, length: length * 1.6, type: 'square', volume: 0.018,
+      cutoff: 2600, cutoffEnd: 700,
+    });
+  },
+  lead(context, { dry, echo, room }, note) {
+    (LEADS[note.color] ?? LEADS.piano)(context, [dry, echo, room], note);
   },
 });
