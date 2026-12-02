@@ -1,5 +1,6 @@
 import { buildWorld, startState, step } from '../core/physics.js';
 import { DT } from '../core/config.js';
+import { blend } from '../game/motion.js';
 import { drawScene, fitCanvas } from '../game/render.js';
 
 const SPIKES = [12, 22, 23, 33, 46];
@@ -18,15 +19,17 @@ export function createDemo(canvas) {
   const world = buildWorld(demoLevel);
   const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let state = startState(world);
+  let previous = state;
   let trail = [];
   let owed = 0;
   let last = null;
   let frame = 0;
 
   function advance() {
+    previous = state;
     state = step(world, state, wantsJump(state));
     if (state.ticks % 14 === 0 && !state.grounded) {
-      trail = [...trail.slice(-40), { x: state.x, y: state.y }];
+      trail = [...trail.slice(-40), { x: state.x, y: state.y, born: state.ticks }];
     }
     if (state.dead || state.won) {
       state = startState(world);
@@ -43,7 +46,7 @@ export function createDemo(canvas) {
     last = now;
     for (; owed >= DT; owed -= DT) advance();
     const size = fitCanvas(canvas);
-    if (size.width && size.height) drawScene(ctx, size, { world, state, trail, time: 0 });
+    if (size.width && size.height) drawScene(ctx, size, { world, state: blend(previous, state, owed / DT), trail, time: 0 });
   }
 
   frame = requestAnimationFrame(tick);

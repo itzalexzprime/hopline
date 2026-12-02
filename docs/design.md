@@ -60,10 +60,10 @@ Ship and wave play inside a corridor 10 blocks high.
 bar, attempt counter, best percentage, pause, and practice mode with checkpoints
 (automatic, plus place and remove buttons).
 
-**Levels:** three of ours (easy, medium, hard), each about 30 to 60 seconds.
+**Levels:** eight of ours (easy to expert), each about 30 to 60 seconds.
 
-**Sound:** music loops and effects made in the browser with Web Audio. Music restarts with
-each attempt. There is a mute button.
+**Sound:** six songs and the effects are made in the browser with Web Audio. A song follows
+the level, so a checkpoint or resume picks it up at the same spot. There is a mute button.
 
 ## Level editor
 

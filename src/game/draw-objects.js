@@ -77,8 +77,8 @@ const arrowDown = (ctx, x, y, size) => {
   paint(ctx, null);
 };
 
-function orb(ctx, radius) {
-  circle(ctx, 0.5, 0.5, radius + 0.14);
+function orb(ctx, radius, time) {
+  circle(ctx, 0.5, 0.5, radius + 0.14 + Math.sin(time * 5) * 0.04);
   paint(ctx, null, THEME.ink, 0.04);
   circle(ctx, 0.5, 0.5, radius);
   paint(ctx, THEME.accent);
@@ -142,10 +142,10 @@ const PAINTERS = {
   pad: (ctx) => dome(ctx, 0.86, 0.3),
   padLow: (ctx) => dome(ctx, 0.62, 0.16),
   padFlip: (ctx) => { dome(ctx, 0.86, 0.2); arrowUp(ctx, 0.5, 0.34, 0.16); },
-  orb: (ctx) => orb(ctx, 0.34),
-  orbLow: (ctx) => orb(ctx, 0.22),
-  orbFlip: (ctx) => {
-    orb(ctx, 0.34);
+  orb: (ctx, time) => orb(ctx, 0.34, time),
+  orbLow: (ctx, time) => orb(ctx, 0.22, time),
+  orbFlip: (ctx, time) => {
+    orb(ctx, 0.34, time);
     arrowUp(ctx, 0.5, 0.58, 0.13);
     arrowDown(ctx, 0.5, 0.42, 0.13);
   },
@@ -171,23 +171,29 @@ export function drawObject(ctx, { t, r = 0 }, x, y, time = 0) {
 }
 
 /** Our character: a square with a small square eye looking ahead. */
-export function drawPlayer(ctx, state) {
+export function drawPlayer(ctx, state, look = { angle: state.angle, tilt: 0, squash: 0 }) {
   ctx.save();
   ctx.translate(state.x, state.y);
   const { mode, g } = state;
+  // Squash on landing, anchored to the surface the player landed on.
+  const squash = Math.sin(look.squash * Math.PI) * 0.16;
+  if (squash > 0 && (mode === 'cube' || mode === 'ball')) {
+    ctx.translate(0, -0.45 * g * squash);
+    ctx.scale(1 + squash, 1 - squash);
+  }
   const eye = (x, y, size) => {
     ctx.fillStyle = THEME.ink;
     ctx.fillRect(x, y, size, size);
   };
   if (mode === 'cube') {
-    ctx.rotate((-state.angle * Math.PI) / 180);
+    ctx.rotate((-look.angle * Math.PI) / 180);
     ctx.beginPath();
     ctx.roundRect(-0.45, -0.45, 0.9, 0.9, 0.1);
     paint(ctx, THEME.accent);
     eye(0.06, 0.02, 0.22);
   } else if (mode === 'ship') {
     ctx.scale(1, g);
-    ctx.rotate(Math.atan2(state.vy * g, state.speed) * 0.7);
+    ctx.rotate(look.tilt);
     ctx.beginPath();
     ctx.roundRect(-0.26, 0, 0.46, 0.46, 0.08);
     paint(ctx, THEME.accent);

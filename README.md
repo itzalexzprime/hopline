@@ -34,5 +34,5 @@ Then open http://localhost:4173.
 - Levels: `src/levels/`. Run `npm test` after editing; it checks each level can still be finished.
 - Physics numbers: `src/core/config.js`.
 - Colours: `src/game/draw-objects.js` and `styles.css`.
-- Music: `src/game/audio.js`.
+- Songs: `src/game/score.js`. Instruments: `src/game/synth.js`.
 - Name and logo: `logo.svg`, `icon.svg`, `index.html`, `manifest.webmanifest`.

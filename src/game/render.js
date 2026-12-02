@@ -1,4 +1,5 @@
 import { WORLD_HEIGHT } from '../core/config.js';
+import { drawEffects, drawTrail } from './draw-effects.js';
 import { drawObject, drawPlayer, THEME } from './draw-objects.js';
 
 const MIN_BLOCKS_WIDE = 18;
@@ -54,7 +55,9 @@ export function drawBackdrop(ctx, view) {
   ctx.fillRect(left, WORLD_HEIGHT, right - left, 0.07);
 }
 
-export function drawScene(ctx, size, { world, state, trail, time, checkpoints = [] }) {
+export function drawScene(ctx, size, {
+  world, state, look, effects = [], trail, time, checkpoints = [], fade = 0,
+}) {
   const camera = playCamera(size.width, size.height, state.x);
   const view = applyCamera(ctx, size, camera);
   drawBackdrop(ctx, view);
@@ -75,15 +78,17 @@ export function drawScene(ctx, size, { world, state, trail, time, checkpoints = 
     ctx.restore();
   });
 
-  // The dotted line our cube leaves behind each hop.
-  ctx.fillStyle = THEME.accent;
-  trail.forEach((dot) => {
-    ctx.beginPath();
-    ctx.arc(dot.x, dot.y, 0.09, 0, Math.PI * 2);
-    ctx.fill();
-  });
+  drawTrail(ctx, trail, state.ticks);
+  if (!state.dead) drawPlayer(ctx, state, look);
+  drawEffects(ctx, effects, world);
 
-  if (!state.dead) drawPlayer(ctx, state);
+  // A soft fade as a new attempt starts.
+  if (fade > 0) {
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = THEME.sky;
+    ctx.fillRect(view.left, view.bottom, view.right - view.left, view.top - view.bottom);
+    ctx.globalAlpha = 1;
+  }
 }
 
 export function drawBurst(ctx, state, age) {
@@ -91,11 +96,12 @@ export function drawBurst(ctx, state, age) {
   ctx.strokeStyle = THEME.ink;
   ctx.lineWidth = 0.05;
   const size = Math.max(0, 0.28 - age * 0.3);
-  for (let i = 0; i < 8; i += 1) {
-    const angle = (i / 8) * Math.PI * 2;
-    const reach = age * 5;
+  // Pieces fly out fast, slow down and drop.
+  const reach = 2.6 * (1 - Math.exp(-age * 6));
+  for (let i = 0; i < 12; i += 1) {
+    const angle = (i / 12) * Math.PI * 2;
     const x = state.x + Math.cos(angle) * reach - size / 2;
-    const y = state.y + Math.sin(angle) * reach - size / 2;
+    const y = state.y + Math.sin(angle) * reach - age * age * 4 - size / 2;
     ctx.fillRect(x, y, size, size);
     ctx.strokeRect(x, y, size, size);
   }

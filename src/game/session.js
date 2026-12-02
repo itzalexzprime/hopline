@@ -1,9 +1,11 @@
 import { DT } from '../core/config.js';
 import { buildWorld, startState, step } from '../core/physics.js';
 import { createInput } from './input.js';
+import { age, blend, createLook, eventsBetween, follow } from './motion.js';
 import { drawBurst, drawScene, fitCanvas } from './render.js';
 
 const RESPAWN_AFTER = 0.7;
+const FADE_IN = 0.25;
 const AUTO_CHECKPOINT_TICKS = 480;
 const MAX_FRAME = 0.1; // never leap ahead after a stall or a hidden tab
 
@@ -17,6 +19,11 @@ export function createSession({ canvas, level, practice, startX = 0, audio, on }
   const first = startState(world, startX);
 
   let state = first;
+  let previous = first;
+  let look = createLook(first);
+  let effects = [];
+  let landed = false;
+  let since = 0; // seconds since this attempt began
   let trail = [];
   let checkpoints = [];
   let attempts = 1;
@@ -31,11 +38,16 @@ export function createSession({ canvas, level, practice, startX = 0, audio, on }
   const percent = () => Math.min(100, Math.floor((state.x / world.endX) * 100));
   const report = () => on.change({ percent: percent(), attempts, paused, won: state.won });
 
-  const music = () => audio.play(level.music);
+  // The song follows the level, so a checkpoint or resume picks up at the same spot.
+  const music = () => audio.play(level.music, state.ticks * DT);
 
   function restart() {
     const checkpoint = checkpoints[checkpoints.length - 1];
     state = checkpoint ? { ...checkpoint, buffer: false } : first;
+    previous = state;
+    look = createLook(state);
+    effects = [];
+    since = 0;
     trail = [];
     deadFor = 0;
     owed = 0;
@@ -50,9 +62,13 @@ export function createSession({ canvas, level, practice, startX = 0, audio, on }
   }
 
   function advance() {
+    previous = state;
     state = step(world, state, input.read());
+    const events = eventsBetween(previous, state);
+    if (events.length) effects = [...effects, ...events];
+    landed = landed || events.some((e) => e.type === 'land');
     if (state.ticks % 14 === 0 && !state.grounded) {
-      trail = [...trail.slice(-40), { x: state.x, y: state.y }];
+      trail = [...trail.slice(-40), { x: state.x, y: state.y, born: state.ticks }];
     }
     const lastTick = checkpoints[checkpoints.length - 1]?.ticks ?? 0;
     if (practice && state.grounded && state.ticks - lastTick >= AUTO_CHECKPOINT_TICKS) {
@@ -75,6 +91,8 @@ export function createSession({ canvas, level, practice, startX = 0, audio, on }
 
     if (!paused) {
       time += elapsed;
+      since += elapsed;
+      effects = age(effects, elapsed);
       if (state.dead) {
         deadFor += elapsed;
         if (deadFor >= RESPAWN_AFTER) restart();
@@ -88,9 +106,17 @@ export function createSession({ canvas, level, practice, startX = 0, audio, on }
       }
     }
 
+    const between = state.dead || state.won ? 1 : Math.min(1, owed / DT);
+    const shown = blend(previous, state, between);
+    look = follow(look, shown, paused ? 0 : elapsed, landed);
+    landed = false;
+
     const size = fitCanvas(canvas);
     if (!size.width || !size.height) return;
-    drawScene(ctx, size, { world, state, trail, time, checkpoints });
+    drawScene(ctx, size, {
+      world, state: shown, look, effects, trail, time, checkpoints,
+      fade: attempts > 1 ? Math.max(0, 1 - since / FADE_IN) : 0,
+    });
     if (state.dead) drawBurst(ctx, state, deadFor);
   }
 
@@ -98,7 +124,6 @@ export function createSession({ canvas, level, practice, startX = 0, audio, on }
     if (state.won || paused === value) return;
     paused = value;
     input.clear();
-    // Music loops are short, so starting it again on resume is fine.
     if (paused) audio.stop();
     else music();
     report();

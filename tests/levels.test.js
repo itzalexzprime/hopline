@@ -6,7 +6,7 @@ import { buildWorld, startState, step } from '../src/core/physics.js';
 import { solve } from './solver.js';
 
 // How often a player must be able to change input, in 240ths of a second.
-const TIMING = { Easy: 16, Medium: 12, Hard: 10 };
+const TIMING = { Easy: 16, Medium: 12, Hard: 10, Expert: 8 };
 
 LEVELS.forEach((level) => {
   test(`${level.name} is valid and can be shared`, async () => {
