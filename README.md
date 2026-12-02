@@ -1,0 +1,38 @@
+# hopline
+
+A one-button rhythm platformer with its own levels and a level editor.
+It runs in a browser on computers and phones.
+
+## Put it on GitHub Pages
+
+1. Create a new repository on GitHub and upload everything in this folder.
+2. In the repository, open Settings, then Pages.
+3. Under "Build and deployment", choose "Deploy from a branch", pick `main` and `/ (root)`, and save.
+4. After a minute or two the game is at `https://YOUR-NAME.github.io/REPOSITORY/`.
+
+## Run it on your computer
+
+Opening `index.html` directly does not work. With Node installed:
+
+    npm start
+
+Then open http://localhost:4173.
+
+## Controls
+
+| Action | Keys | Touch or mouse |
+|---|---|---|
+| Jump, fly, flip | Space, Up, W | tap or hold |
+| Pause | Esc, P | Pause button |
+| Practice checkpoint: set, remove | Z, X | buttons |
+| Editor: draw, erase, move, turn | B, E, V, R | bottom bar; two fingers move |
+| Editor: undo, redo | Ctrl+Z, Ctrl+Y | Undo, Redo |
+| Editor: scroll, zoom | A, D, arrows, wheel; Ctrl+wheel | Move tool, Zoom buttons |
+
+## Changing things
+
+- Levels: `src/levels/`. Run `npm test` after editing; it checks each level can still be finished.
+- Physics numbers: `src/core/config.js`.
+- Colours: `src/game/draw-objects.js` and `styles.css`.
+- Music: `src/game/audio.js`.
+- Name and logo: `logo.svg`, `icon.svg`, `index.html`, `manifest.webmanifest`.

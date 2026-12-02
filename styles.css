@@ -1,0 +1,364 @@
+:root {
+  --sky: #cbd3c4;
+  --ground: #afbba7;
+  --ink: #263229;
+  --block: #63755f;
+  --accent: #dda83f;
+  --paper: #dbe1d6;
+  font-family: "Atkinson Hyperlegible", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--sky);
+}
+
+* { box-sizing: border-box; }
+
+html, body, #app {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+[hidden] { display: none !important; }
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button, input, select {
+  min-height: 40px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+  padding: 4px 14px;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+button:hover { background: var(--ground); }
+
+button.primary {
+  background: var(--ink);
+  color: var(--sky);
+  font-weight: 700;
+}
+
+button[aria-pressed="true"] { background: var(--accent); }
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+
+h1, h2, h3, p { margin: 0; }
+
+.screen {
+  position: relative;
+  height: 100%;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Title screen: the game itself plays behind the logo. */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.front {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: min(8vh, 64px) 6vw;
+}
+
+.front img {
+  display: block;
+  width: min(360px, 70vw);
+  height: auto;
+  max-height: 30vh;
+  object-fit: contain;
+  object-position: left;
+}
+
+.front nav button {
+  min-height: 48px;
+  font-size: 1.1rem;
+}
+
+.quiet button {
+  border-width: 1px;
+  background: transparent;
+  font-size: 0.9rem;
+}
+
+/* Lists */
+.page {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px max(5vw, env(safe-area-inset-left));
+}
+
+.page header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-width: 760px;
+}
+
+.list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 2px solid var(--ground);
+}
+
+.list li > div {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Play */
+.stage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.hud {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.hud button {
+  pointer-events: auto;
+  min-height: 34px;
+}
+
+.progress {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: rgb(38 50 41 / 18%);
+  overflow: hidden;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--ink);
+}
+
+.percent {
+  min-width: 3.5ch;
+  font-variant-numeric: tabular-nums;
+}
+
+.checkpoints {
+  position: absolute;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(38 50 41 / 45%);
+}
+
+.panel, dialog {
+  background: var(--sky);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 240px;
+  max-height: 90%;
+  overflow-y: auto;
+}
+
+dialog {
+  width: min(460px, 92vw);
+}
+
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+dialog::backdrop { background: rgb(38 50 41 / 55%); }
+
+dialog textarea {
+  width: 100%;
+  resize: none;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+  padding: 8px;
+  font-size: 0.85rem;
+  word-break: break-all;
+}
+
+.toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 90vw;
+  background: var(--ink);
+  color: var(--sky);
+  padding: 10px 16px;
+  border-radius: 4px;
+  z-index: 10;
+}
+
+.turn {
+  display: none;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  background: var(--sky);
+}
+
+@media (orientation: portrait) and (pointer: coarse) {
+  .turn { display: flex; }
+}
+
+/* Editor */
+.editor {
+  display: flex;
+  flex-direction: column;
+}
+
+.editor .stage {
+  flex: 1;
+  min-height: 0;
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: var(--ground);
+  overflow-x: auto;
+}
+
+.bar > * {
+  flex: none;
+  white-space: nowrap;
+}
+
+.bar input {
+  flex: 1 1 5rem;
+  min-width: 5rem;
+  max-width: 14rem;
+}
+
+.bar select { max-width: 9rem; }
+
+.bar { scrollbar-width: thin; }
+
+.tools .palette { scrollbar-width: thin; overflow-y: hidden; }
+
+.tools { border-top: 2px solid var(--ink); }
+
+.type-name {
+  font-size: 0.85rem;
+  min-width: 11rem;
+}
+
+.tools .palette {
+  display: flex;
+  flex: 1 0 200px;
+  gap: 4px;
+  overflow-x: auto;
+}
+
+.palette button {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 2px;
+}
+
+.palette canvas {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* Narrow screens: the palette gets its own row. */
+@media (max-width: 900px) {
+  .tools {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .tools .palette { flex: 1 0 100%; }
+
+  .type-name { min-width: 0; }
+}
+
+@media (max-height: 460px) {
+  button, input, select { min-height: 34px; padding: 2px 10px; }
+  .palette button { width: 40px; height: 40px; }
+  .bar { padding: 3px 6px; gap: 4px; }
+  .bar > button { padding: 2px 8px; }
+  .bar select { max-width: 7rem; }
+  .front { padding-top: 16px; gap: 10px; }
+}

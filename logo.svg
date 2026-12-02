@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120" role="img" aria-label="hopline">
+  <path d="M10 108H196Q266 108 300 40" fill="none" stroke="#263229" stroke-width="5" stroke-linecap="round"/>
+  <g transform="translate(318 28) rotate(22)">
+    <rect x="-17" y="-17" width="34" height="34" rx="4" fill="#DDA83F" stroke="#263229" stroke-width="4"/>
+    <rect x="1" y="-9" width="9" height="9" fill="#263229"/>
+  </g>
+  <text x="8" y="82" font-family="'Atkinson Hyperlegible', Verdana, sans-serif" font-size="70" font-weight="700" fill="#263229" textLength="262" lengthAdjust="spacingAndGlyphs">hopline</text>
+</svg>
