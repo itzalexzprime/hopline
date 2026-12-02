@@ -48,7 +48,7 @@ export function createAudio({ muted = false } = {}) {
   /** Plays a song, optionally from part way in, so it stays in time with the level. */
   function play(index, fromSeconds = 0) {
     stop();
-    if (!ready()) return;
+    if (isMuted || !ready()) return;
     const song = TRACKS[index] ?? TRACKS[0];
     const length = stepSeconds(song);
     const playing = createBand(context, song, { master, reverb, noise });
@@ -76,7 +76,7 @@ export function createAudio({ muted = false } = {}) {
 
   function crash() {
     stop();
-    if (!ready()) return;
+    if (isMuted || !ready()) return;
     tone(context, master, {
       freq: 220, slide: 40, at: context.currentTime, length: 0.35, type: 'sawtooth', volume: 0.25, cutoff: 900,
     });
@@ -84,7 +84,7 @@ export function createAudio({ muted = false } = {}) {
 
   function cheer() {
     stop();
-    if (!ready()) return;
+    if (isMuted || !ready()) return;
     [24, 28, 31, 36].forEach((note, i) => tone(context, master, {
       freq: hertz(note), at: context.currentTime + i * 0.12, length: 0.45, type: 'triangle', volume: 0.3,
     }));
